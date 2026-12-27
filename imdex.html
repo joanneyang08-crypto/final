@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>麗文書局 App - 互動原型</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { liwen: { red: '#B93826', darkRed: '#8F2618', navy: '#1B2A4A', sand: '#F7F4EE', border: '#E8E2D5' } },
+          fontFamily: { serif: ['"Noto Serif TC"', 'serif'], sans: ['"Noto Sans TC"', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .book-shadow { box-shadow: -2px 0 5px rgba(0,0,0,0.15) inset, 2px 4px 10px rgba(0,0,0,0.15); }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-800 font-sans min-h-screen flex flex-col items-center p-2 sm:p-5">
+
+  <!-- 簡報控制列 -->
+  <header class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 mb-3 bg-slate-800 text-slate-200 rounded-2xl border border-slate-700">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-liwen-red flex items-center justify-center text-white font-serif font-black text-lg">麗</div>
+      <div>
+        <h1 class="font-serif font-bold text-base text-white">麗文書局 App 互動原型</h1>
+        <p class="text-xs text-slate-400">熱門榜單・階段適配・篩選找書・二手書寄賣・結帳</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <button data-a="wide" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white border border-slate-600">
+        <i data-lucide="smartphone" class="w-4 h-4"></i><span id="wideText">切換寬屏</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 手機外框 -->
+  <main id="app" class="w-full max-w-[430px] transition-all duration-300">
+    <div class="w-full bg-black rounded-[44px] p-2.5 shadow-2xl border-[3px] border-slate-700 overflow-hidden">
+      <div class="relative bg-liwen-sand rounded-[36px] overflow-hidden flex flex-col h-[840px]">
+
+        <!-- 頂部固定區：標誌、購物車、搜尋、篩選、分頁籤 -->
+        <div class="bg-liwen-sand border-b border-liwen-border z-30 pt-3 px-4 pb-2.5 shrink-0">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-liwen-red flex items-center justify-center text-white font-serif font-black text-base">麗</div>
+              <span class="font-serif font-bold text-xl text-liwen-navy">麗文書局</span>
+              <span class="text-xs bg-liwen-red/10 text-liwen-red font-bold px-2 py-0.5 rounded">學術新版</span>
+            </div>
+            <button data-a="cart" class="relative p-2 rounded-xl bg-white border border-liwen-border text-liwen-navy hover:bg-stone-50 transition shadow-sm" title="查看購物車">
+              <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+              <span id="cartBadge" class="hidden absolute -top-1.5 -right-1.5 bg-liwen-red text-white text-xs font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center"></span>
+            </button>
+          </div>
+
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="absolute left-3.5 top-3 text-slate-400 w-4 h-4"></i>
+              <input id="q" oninput="setQuery(this.value)" placeholder="搜尋書名、作者或關鍵字..."
+                class="w-full bg-white pl-10 pr-9 py-2.5 text-sm rounded-xl border border-liwen-border focus:outline-none focus:border-liwen-red">
+              <button id="clearQ" data-a="clear" data-v="q" class="hidden absolute right-3 top-3 text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <button data-a="filterModal" class="relative px-3 rounded-xl bg-white border border-liwen-border text-liwen-navy hover:bg-stone-50 shadow-sm" title="幫我找書">
+              <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+              <span id="filterBadge" class="hidden absolute -top-1.5 -right-1.5 bg-liwen-red text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center"></span>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- 內容區（由 render() 產生） -->
+        <div id="content" class="flex-1 overflow-y-auto hide-scrollbar pb-24 px-4 pt-3.5 space-y-6"></div>
+
+        <!-- 底部導覽列 -->
+        <nav id="nav" class="absolute bottom-0 inset-x-0 bg-white border-t border-liwen-border px-4 py-2.5 z-40 flex items-center justify-around"></nav>
+
+        <!-- 結帳頁（蓋在手機畫面上） -->
+        <div id="checkout" class="hidden absolute inset-0 z-50 bg-liwen-sand flex-col"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 彈窗：內容都由 JS 填入各自的 *Sheet -->
+  <div id="bookModal" class="modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="bookSheet" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+  <div id="cartModal" class="modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="cartSheet" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[88vh] flex flex-col"></div>
+  </div>
+  <div id="filterModal" class="modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="filterSheet" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+  <div id="sellModal" class="modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="sellSheet" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+  <!-- 提示訊息 -->
+  <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none z-[60] w-max max-w-[90vw] bg-slate-900 text-white text-sm text-center px-4 py-3 rounded-2xl shadow-lg"></div>
+
+  <script>
+    /* ==========================================================================
+       資料
+       ========================================================================== */
+    const CATS = { intro: '入門導讀', method: '研究方法', thesis: '論文與計畫', edu: '教育與實務' };
+
+    const STAGES = { undergrad: '大學探索', senior: '大四專題', grad: '研究所', career: '新手教師' };   // 只用來讓搜尋找得到
+
+    // 問答第 1 題：每個年級對應到書籍的適合階段
+    const GRADES = {
+      y1: { label: '大一', stage: 'undergrad' }, y2: { label: '大二', stage: 'undergrad' },
+      y3: { label: '大三', stage: 'senior' },    y4: { label: '大四', stage: 'senior' },
+      m1: { label: '碩一', stage: 'grad' },      m2: { label: '碩二', stage: 'grad' },
+      m3: { label: '碩三以上', stage: 'grad' },  d:  { label: '博士班', stage: 'grad' },
+      t:  { label: '新手教師', stage: 'career' }, r: { label: '研究人員', stage: 'career' }
+    };
+
+    const skip = { '': { label: '都可以 / 不確定', desc: '不用這題的條件' } };
+    const QUIZ = [
+      { key: 'grade', q: '你現在是哪個階段？' },
+      { key: 'want', q: '這次想買什麼書？', ph: '例：想學質性研究的訪談方法',
+        eg: ['質性研究的訪談方法', '統計分析與 SPSS', '論文寫作與文獻整理', '教學設計與評量'] },
+      { key: 'worry', q: '目前遇到什麼煩惱？', ph: '例：論文寫不出來、統計看不懂',
+        eg: ['論文寫不出來', '統計看不懂', '不知道怎麼做訪談', '不知道從哪本開始讀', '實習不知道怎麼應對'] },
+      { key: 'budget', q: '預算大概多少？', opts: {
+        400: { label: 'NT$ 400 以內', desc: '' }, 450: { label: 'NT$ 450 以內', desc: '' },
+        500: { label: 'NT$ 500 以內', desc: '' }, ...skip } }
+    ];
+    const HOT_KEYWORDS = ['論文', '訪談', '統計', '田野', '邏輯', '實習', '教學', '計畫'];
+
+    // rank 有值 = 熱門榜單；kw = 讓「不知道書名」的人也搜得到的主題關鍵字
+    const BOOKS = [
+      { id: 'b1', rank: 1, title: '質性研究：理論、方法與本土實例', author: '潘淑滿 著', cat: 'method', stage: 'grad', w: 'field thesis', tag: '暢銷冠軍', price: 520, orig: 580, isbn: '978-957-732-289-1', bg: 'from-amber-800 to-stone-900', kw: '訪談 觀察 編碼 質性 田野 論文 扎根 紮根 焦點團體', reason: '社科、教育、傳播所必修首選，本土田野經驗最詳實。', summary: '涵蓋深度訪談、參與觀察、紮根理論與焦點團體實作技巧，提供權威本土範例。', liked: true },
+      { id: 'b2', rank: 2, title: '教育哲學：思想、歷史與當代論爭', author: '簡成熙 著', cat: 'edu', stage: 'career', w: 'practice', tag: '教甄必讀', price: 480, orig: 530, isbn: '978-957-732-411-6', bg: 'from-blue-900 to-slate-900', kw: '教甄 師培 哲學 教育 批判 教學', reason: '師培中心必修推薦，梳理分析哲學與教育實踐的精闢指南。', summary: '融貫西方古典哲學至當代教育批判，建立批判性教育觀的經典論著。', liked: false },
+      { id: 'b3', rank: 3, title: '量化研究與統計分析：SPSS實務操作', author: '邱皓政 著', cat: 'method', stage: 'grad', w: 'data thesis', tag: '熱門工具', price: 560, orig: 620, isbn: '978-957-732-488-8', bg: 'from-violet-950 to-slate-900', kw: '統計 數據 問卷 回歸 檢定 論文 量表', reason: 'Step-by-step 範例引導數據檢定與回歸分析，論文數據必備。', summary: '清晰圖解 SPSS 操作步驟、報表解讀與 APA 格式呈現方式。', liked: false },
+
+      { id: 's1', title: '走入社會學的田野邀請', author: '伯格 原著', cat: 'intro', stage: 'undergrad', w: 'basics', tag: '學科導讀', price: 360, orig: 400, isbn: '978-957-732-110-9', bg: 'from-amber-700 to-amber-950', kw: '社會學 入門 大一 通識 田野', reason: '適合大一、大二建立學科眼光，學會洞穿日常生活體制。', summary: '帶領大學新生以好奇與懷疑的目光審視周遭社會結構。', liked: false },
+      { id: 's2', title: '哲學思考與論證素養', author: '林正弘 編著', cat: 'intro', stage: 'undergrad', w: 'basics', tag: '批判思維', price: 390, orig: 430, isbn: '978-957-732-205-1', bg: 'from-cyan-900 to-slate-900', kw: '邏輯 論證 辯論 批判 通識 寫作 哲學', reason: '期中報告與課堂辯論必備，教你識破邏輯謬誤與建立嚴謹論述。', summary: '從生活話題出發，培養邏輯思考與有效論證推導能力。', liked: false },
+      { id: 's3', title: '普通心理學：人性的探索與理解', author: '張春興 著', cat: 'intro', stage: 'undergrad', w: 'basics', tag: '通識經典', price: 440, orig: 490, isbn: '978-957-732-155-2', bg: 'from-sky-800 to-slate-900', kw: '心理 入門 通識 情緒 認知 人際', reason: '跨領域修課最受歡迎的心理學入門書，認識自我與人際互動。', summary: '系統化介紹認知、情緒、發展與社會心理學基礎概念。', liked: false },
+
+      { id: 's4', title: '社會調查與研究實務', author: '陳光中 著', cat: 'method', stage: 'senior', w: 'field data', tag: '專題神器', price: 460, orig: 510, isbn: '978-957-732-389-4', bg: 'from-teal-800 to-slate-900', kw: '統計 問卷 訪談 專題 量表 調查 畢業 信效度', reason: '大四畢製調查、訪談與問卷設計的最佳實戰範本。', summary: '手把手示範進入社區訪談、擬定大綱與建立量表信效度。', liked: false },
+      { id: 's5', title: '社會工作實習指南', author: '李淑容 等合著', cat: 'edu', stage: 'senior', w: 'practice', tag: '實習指引', price: 420, orig: 460, isbn: '978-957-732-472-7', bg: 'from-rose-900 to-stone-900', kw: '實習 社工 督導 倫理 日誌 機構', reason: '大四與暑期專業實習必讀，涵蓋督導溝通與反思日誌寫作。', summary: '幫助即將進入機構現場的大學生妥善因應督導回饋與倫理守則。', liked: false },
+      { id: 's6', title: '田野工作的藝術：人類學家的現場心法', author: '簡美玲 譯', cat: 'method', stage: 'senior', w: 'field', tag: '田野實作', price: 410, orig: 450, isbn: '978-957-732-398-6', bg: 'from-emerald-800 to-stone-900', kw: '田野 觀察 專題 倫理 人類學 筆記', reason: '專題進入場域蹲點必備，教你如何與受訪者建立信任與紀錄觀察。', summary: '從田野筆記撰寫到倫理兩難處理，最貼近實戰的田野指南。', liked: false },
+
+      { id: 's7', title: '學術論文寫作與研究規範', author: '周倩、林素芬 著', cat: 'thesis', stage: 'grad', w: 'thesis', tag: '論文必檢', price: 490, orig: 550, isbn: '978-957-732-520-5', bg: 'from-indigo-950 to-slate-950', kw: '論文 口試 文獻 開題 倫理 IRB 引用 格式', reason: '從開題、文獻回顧到學術倫理檢核，防範論文審查爭議。', summary: '解析學位論文完整規格，包含問題意識聚焦與口試應對策略。', liked: false },
+      { id: 's8', title: '扎根理論研究法', author: '徐宗國 著', cat: 'method', stage: 'grad', w: 'field thesis', tag: '方法論經典', price: 480, orig: 530, isbn: '978-957-732-180-1', bg: 'from-amber-900 to-stone-900', kw: '編碼 質性 論文 扎根 紮根 理論 方法論', reason: '質性論文最常採用的三級編碼方法，學位論文引用量極高。', summary: '詳細展示開放編碼、主軸編碼與選擇編碼的質性實作過程。', liked: false },
+      { id: 's9', title: '文獻綜述與系統性回顧方法', author: '林天祐 著', cat: 'thesis', stage: 'grad', w: 'thesis', tag: '文獻整理', price: 450, orig: 500, isbn: '978-957-732-544-1', bg: 'from-purple-950 to-slate-900', kw: '文獻 論文 檢索 回顧 英文 研究缺口', reason: '幫助研究生高效整理上百篇中英文文獻，找出研究缺口。', summary: '提供文獻檢索策略、批判性閱讀框架與第二章文獻探討架構。', liked: false },
+
+      { id: 's10', title: '高教創新教學與翻轉課堂設計', author: '張德勝 著', cat: 'edu', stage: 'career', w: 'practice', tag: '教學設計', price: 450, orig: 500, isbn: '978-957-732-601-2', bg: 'from-blue-950 to-emerald-950', kw: '教學 課程 翻轉 數位 討論 教師 大綱', reason: '新任教師規劃新學期課程大綱與小組討論活動的靈感寶庫。', summary: '提供互動式教學策略、同儕評量指引以及數位工具融入實體討論的模組。', liked: false },
+      { id: 's11', title: '國科會計畫申請與學術發表策略', author: '林信宏 著', cat: 'thesis', stage: 'career', w: 'grant', tag: '科研必備', price: 430, orig: 480, isbn: '978-957-732-618-0', bg: 'from-stone-800 to-slate-900', kw: '計畫 國科會 申請 發表 審查 科研 期刊', reason: '揭秘研究計畫撰寫邏輯與同儕審查機制，幫助新進學者站穩腳步。', summary: '深度剖析如何將理論貢獻與社會效益清晰化，大幅提升計畫通過率。', liked: false },
+      { id: 's12', title: '教育評量與學習成效分析', author: '余民寧 著', cat: 'edu', stage: 'career', w: 'practice', tag: '評量實務', price: 470, orig: 520, isbn: '978-957-732-499-4', bg: 'from-cyan-950 to-slate-900', kw: '統計 評量 命題 素養 學習 教師 成效 教學', reason: '協助教師設計信效度兼具的評量工具，精準掌握學生學習成效。', summary: '涵蓋形成性評量、素養導向命題與學習歷程檔案評估標準。', liked: false }
+    ];
+    // 把「類型」與「階段」也納入關鍵字，輸入「研究方法」「研究所」也找得到
+    BOOKS.forEach(b => b.kw += ` ${CATS[b.cat]} ${STAGES[b.stage]}`);
+
+    const REVIEWS = [
+      { id: 'p1', bookId: 'b1', name: '政大傳播所 廖同學 (碩二)', quote: '口試前兩天全靠這本救命！訪談逐字稿編碼格式寫得極細，教授稱讚方法論很扎實！', votes: 342, up: true },
+      { id: 'p2', bookId: 'b2', name: '師大教研所 許學長 (博一)', quote: '修教育哲學必備神書，概念梳理非常精準，省下超多啃英文文獻的時間。', votes: 218, up: false },
+      { id: 'p3', bookId: 's7', name: '輔大教發所 陳同學 (碩二)', quote: '寫研究計畫第一章跟第二章的時候一直翻這本，文獻回顧的架構寫得很清楚！', votes: 156, up: false },
+      { id: 'p4', bookId: 's7', name: '台大社研所 林學姊 (碩三)', quote: 'IRB 送審跟引用規範的章節超級實用，完全避免掉格式被口委退件的風險。', votes: 94, up: false },
+      { id: 'p5', bookId: 's8', name: '清大社人所 簡同學 (碩二)', quote: '開放編碼到主軸編碼的範例步驟很完整，第一次做質性分析也不會迷路。', votes: 128, up: false },
+      { id: 'p6', bookId: 's1', name: '東吳社會系 王同學 (大一)', quote: '剛進大學本來很怕理論太硬，但這本寫得很有趣，讓我真正看懂社會學在觀察什麼！', votes: 87, up: false }
+    ];
+
+    const DELIVERY = {
+      home:  { label: '宅配到府', desc: '3–5 個工作天送達', field: '收件地址', ph: '縣市、區、路街、門牌' },
+      cvs:   { label: '超商取貨', desc: '到店後 7 日內取貨', field: '取貨門市', ph: '例：7-ELEVEN 文化門市' },
+      store: { label: '麗文門市自取', desc: '備貨完成後簡訊通知', field: '' }
+    };
+    const PAYS = {
+      card: { label: '信用卡', desc: '一次付清' },
+      cod:  { label: '貨到 / 取貨付款', desc: '收貨時以現金支付' },
+      atm:  { label: 'ATM 轉帳', desc: '訂單成立後提供轉帳帳號' }
+    };
+
+    // 二手書寄賣：學生上架 → 書送到麗文驗收 → 賣出後麗文抽成，學生選現金或購書金
+    const COMMISSION = 0.3, BONUS = 0.1;      // 抽成 30%；選購書金再多 10%
+    const COND = {
+      new:  { label: '近全新', desc: '無劃線、無泛黃', rate: 0.7 },
+      used: { label: '有劃線或筆記', desc: '內頁完整，可正常閱讀', rate: 0.5 },
+      worn: { label: '有破損或泛黃', desc: '封面、書背或內頁有明顯痕跡', rate: 0.3 }
+    };
+    const SHIP = {
+      mail:  { label: '寄到麗文', desc: '自行用宅配或超商寄件' },
+      store: { label: '送到麗文門市', desc: '現場驗收，最快' }
+    };
+    const STATUS = {
+      review:  ['審核中', 'bg-amber-100 text-amber-800'],
+      selling: ['販售中', 'bg-sky-100 text-sky-800'],
+      sold:    ['已售出', 'bg-emerald-100 text-emerald-800'],
+      paid:    ['已結算', 'bg-slate-200 text-slate-600']
+    };
+
+    // 二手書專區（示範資料）：沿用新書資料，只換書況與售價；每本只有 1 件
+    const usedOf = (id, src, cond, price) => { const b = BOOKS.find(x => x.id === src); return { ...b, id, used: true, cond, price, orig: b.price }; };
+    let USED = [usedOf('u1', 'b1', 'used', 260), usedOf('u2', 's3', 'new', 310), usedOf('u3', 's7', 'used', 250), usedOf('u4', 's2', 'worn', 120)];
+
+    /* ==========================================================================
+       狀態（改完狀態就呼叫 render()，畫面會跟著更新）
+       ========================================================================== */
+    const S = {
+      view: 'home',                               // home | shelf
+      q: '',                                      // 搜尋關鍵字
+      f: { grade: '', want: '', worry: '', budget: '' },  // 問答結果（空字串 = 沒填）
+      step: 0,                                    // 問答目前第幾題
+      book: null,                                 // 目前打開詳情的書
+      wide: false,
+      order: { name: '', phone: '', delivery: 'home', addr: '', pay: 'card', useCredit: false },
+      done: null,                                 // 訂單完成後的摘要
+      credit: 0,                                  // 購書金餘額
+      mine: [],                                   // 我寄賣的書
+      sell: { q: '', orig: '', cond: 'new', ship: 'mail', price: '', match: '' }
+    };
+    let CART = { b1: 1 };                         // { 書id: 數量 }，預設放 1 本方便體驗
+
+    /* ==========================================================================
+       小工具
+       ========================================================================== */
+    const $ = id => document.getElementById(id);
+    const byId = id => BOOKS.find(b => b.id === id) || USED.find(b => b.id === id);
+    const reviewsOf = id => REVIEWS.filter(r => r.bookId === id);
+    const money = n => `NT$ ${n.toLocaleString()}`;
+    const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const terms = () => S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const isActive = () => !!(terms().length || Object.values(S.f).some(v => v.trim()));
+    const cartItems = () => Object.entries(CART).map(([id, qty]) => ({ b: byId(id), qty }));
+    const cartQty = () => Object.values(CART).reduce((a, n) => a + n, 0);
+    const creditUsed = () => S.order.useCredit ? Math.min(S.credit, cartTotal()) : 0;
+    const payable = () => cartTotal() - creditUsed();
+    const cartTotal = () => cartItems().reduce((s, { b, qty }) => s + b.price * qty, 0);
+    const isOpen = id => !$(id).classList.contains('hidden');
+    const show = (id, on) => { $(id).classList.toggle('hidden', !on); $(id).classList.toggle('flex', on); };
+    const closeModal = id => {
+      show(id, false);
+      if (id === 'bookModal') S.book = null;
+      if (id === 'filterModal') { if (isActive()) S.view = 'home'; render(); }   // 文字題沒按下一題就關閉也要套用
+    };
+    const clearSearch = () => { S.q = ''; $('q').value = ''; };
+    const clearFilters = () => { S.f = { grade: '', want: '', worry: '', budget: '' }; };
+
+    let toastTimer;
+    function toast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 2200);
+    }
+
+    /* ==========================================================================
+       搜尋與篩選：關鍵字比對書名、作者、主題關鍵字、簡介、推薦理由
+       ========================================================================== */
+    const FIELDS = [['title', '書名'], ['author', '作者'], ['kw', '主題關鍵字'], ['tag', '標籤'], ['summary', '內容簡介'], ['reason', '推薦理由']];
+
+    // 每個關鍵字都要在某個欄位出現；回傳「命中的欄位」，沒命中回傳 null
+    // 「統計學」找不到時，也用「統計」去找（去掉結尾的「學」），讓說法不同也搜得到
+    const has = (text, t) => text.includes(t) || (t.length > 2 && t.endsWith('學') && text.includes(t.slice(0, -1)));
+
+    function matchFields(b, ts) {
+      const hit = new Set();
+      for (const t of ts) {
+        const found = FIELDS.filter(([k]) => has(b[k].toLowerCase(), t));
+        if (!found.length) return null;
+        found.forEach(([, label]) => hit.add(label));
+      }
+      return [...hit];
+    }
+
+    const score = h => h.length + (h.includes('書名') ? 5 : 0);   // 書名命中的排前面
+
+    /* 推薦分析：把使用者寫的「想買什麼」「煩惱」拆成詞，和每本書的書名、關鍵字、簡介、
+       同儕評價比對（TF-IDF 文字相似度），再加上階段與同儕好評數，算出「推薦指數」。 */
+    const SYN = [['看不懂', '入門 基礎 圖解 操作'], ['不會', '入門 實作 範例'], ['寫不出來', '寫作 架構 開題'],
+                 ['不知道從哪', '入門 導讀'], ['讀不完', '文獻 回顧 整理'], ['沒頭緒', '入門 架構']];
+    const DOC_FIELDS = [['title', 3], ['kw', 3], ['tag', 2], ['summary', 1], ['reason', 1]];   // 欄位權重
+    const grams = t => (t.toLowerCase().match(/[a-z0-9]+|[\u4e00-\u9fa5]+/g) || [])
+      .flatMap(w => /^[a-z0-9]/.test(w) ? [w] : [...w].slice(0, -1).map((_, i) => w.slice(i, i + 2)));   // 中文切成兩字詞
+    const votesOf = b => reviewsOf(b.id).reduce((n, r) => n + r.votes, 0);
+    const quizUsed = () => !!(S.f.grade || S.f.want.trim() || S.f.worry.trim());
+
+    function analyze() {
+      const written = `${S.f.want} ${S.f.worry}`.toLowerCase();
+      const exp = written + ' ' + SYN.filter(([k]) => written.includes(k)).map(([, v]) => v).join(' ');
+      const qg = [...new Set(grams(exp))];
+      const docs = BOOKS.map(b => {
+        const tf = {};
+        const add = (t, w) => grams(t).forEach(g => { tf[g] = (tf[g] || 0) + w; });
+        DOC_FIELDS.forEach(([k, w]) => add(b[k], w));
+        reviewsOf(b.id).forEach(r => add(r.quote, 1));
+        return tf;
+      });
+      const df = {};
+      docs.forEach(tf => Object.keys(tf).forEach(g => { df[g] = (df[g] || 0) + 1; }));
+      const raw = docs.map(tf => qg.reduce((n, g) => n + (tf[g] ? Math.log(1 + BOOKS.length / df[g]) * Math.min(tf[g], 4) : 0), 0));
+      const maxRaw = Math.max(...raw) || 1, maxVotes = Math.max(...BOOKS.map(votesOf)) || 1;
+      const grade = S.f.grade && GRADES[S.f.grade];
+      const by = {};
+      BOOKS.forEach((b, i) => {
+        const rel = raw[i] / maxRaw, fit = !!grade && b.stage === grade.stage, votes = votesOf(b);
+        const words = b.kw.split(' ').filter(k => exp.includes(k.toLowerCase())).slice(0, 3);
+        by[b.id] = {
+          score: rel > 0 || fit ? Math.round(rel * 70 + fit * 20 + votes / maxVotes * 10) : 0,
+          why: [fit && `適合${grade.label}`, words.length ? `主題含 ${words.join('、')}` : rel > 0 && '內容相關', votes >= 100 && `同儕好評 ${votes} 讚`].filter(Boolean)
+        };
+      });
+      const keys = [...new Set(BOOKS.flatMap(b => b.kw.split(' ')))].filter(k => exp.includes(k.toLowerCase())).slice(0, 6);
+      return { by, keys };
+    }
+
+    const results = () => {
+      const { by } = analyze();
+      return BOOKS
+        .map(b => ({ b, a: by[b.id], hit: matchFields(b, terms()) }))
+        .filter(({ b, a, hit }) => hit && (!quizUsed() || a.score > 0) && (!S.f.budget || b.price <= +S.f.budget))
+        .sort((x, y) => (quizUsed() ? y.a.score - x.a.score : 0) || score(y.hit) - score(x.hit));
+    };
+
+    /* ==========================================================================
+       畫面元件
+       ========================================================================== */
+    const h2 = (text, border = 'border-liwen-red') => `<h2 class="font-serif font-bold text-lg text-liwen-navy border-l-4 ${border} pl-2.5">${text}</h2>`;
+
+    const chip = (on, label, attrs) => `<button ${attrs} class="px-3 py-1.5 rounded-full text-sm border transition ${on ? 'bg-liwen-red border-liwen-red text-white font-bold' : 'bg-white border-liwen-border text-slate-700 hover:border-liwen-red'}">${label}</button>`;
+    const kwChips = () => HOT_KEYWORDS.map(k => chip(false, k, `data-a="kw" data-v="${k}"`)).join('');
+
+    const cover = (b, cls, label = '') => `
+      <div class="bg-gradient-to-br ${b.bg} text-white flex flex-col ${label ? 'justify-between' : 'justify-center'} shrink-0 book-shadow ${cls}">
+        ${label ? `<span class="text-xs text-amber-200 font-bold">${label}</span>` : ''}
+        <span class="font-serif font-bold leading-snug line-clamp-3 ${label ? 'text-sm' : 'text-xs'}">${b.title}</span>
+      </div>`;
+
+    const heart = (b, pad = 'p-2') => `
+      <button data-a="like" data-v="${b.id}" class="${pad} rounded-full hover:bg-red-50 transition shrink-0" title="收藏書籍">
+        <i data-lucide="heart" class="w-5 h-5 ${b.liked ? 'fill-liwen-red text-liwen-red' : 'text-slate-300'}"></i>
+      </button>`;
+
+    // 橫列書卡：熱門榜(rank)、搜尋結果(hint)、書櫃(shelf) 共用
+    const row = (b, { rank, hint, shelf, score } = {}) => `
+      <div data-a="open" data-v="${b.id}" class="bg-white p-3.5 rounded-2xl border border-liwen-border shadow-sm flex items-center gap-3 cursor-pointer hover:border-liwen-red/50 transition">
+        ${rank ? `<div class="w-7 h-7 rounded-lg ${rank === 1 ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700'} font-bold text-sm flex items-center justify-center shrink-0">${rank}</div>` : ''}
+        ${cover(b, 'w-14 h-20 p-1.5 rounded-lg')}
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs px-2 py-0.5 rounded bg-liwen-sand text-liwen-darkRed font-bold">${CATS[b.cat]}</span>
+            <span class="text-xs text-emerald-700 font-bold">💬 ${reviewsOf(b.id).length} 則評價</span>
+            ${score ? `<span class="text-xs font-bold text-amber-700">推薦指數 ${score}</span>` : ''}
+          </div>
+          <h3 class="font-serif font-bold text-base text-liwen-navy truncate mt-1">${b.title}</h3>
+          <p class="text-xs text-slate-500 truncate mt-0.5">${b.author} · <span class="text-liwen-red font-bold">${money(b.price)}</span></p>
+          ${hint ? `<p class="text-xs text-amber-800 mt-1 line-clamp-2">🔍 ${hint}</p>` : ''}
+        </div>
+        ${shelf ? `
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button data-a="add" data-v="${b.id}" class="px-3 py-1.5 text-xs bg-liwen-navy text-white rounded-lg font-bold hover:bg-slate-800">+ 購物車</button>
+            <button data-a="like" data-v="${b.id}" class="px-3 py-1.5 text-xs bg-red-50 text-liwen-red rounded-lg font-bold hover:bg-red-100">移除</button>
+          </div>` : heart(b)}
+      </div>`;
+
+    // 方格書卡：現階段書單
+    const card = b => `
+      <div data-a="open" data-v="${b.id}" class="bg-white rounded-2xl p-3 border border-liwen-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-liwen-red/50 transition">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs bg-amber-50 text-amber-800 font-bold px-2 py-0.5 rounded-full border border-amber-200">${CATS[b.cat]}</span>
+            ${heart(b, 'p-1')}
+          </div>
+          ${cover(b, 'w-full h-28 rounded-xl p-2.5 mb-2.5', b.tag)}
+          <h4 class="font-serif font-bold text-sm text-liwen-navy line-clamp-1">${b.title}</h4>
+          <p class="text-xs text-slate-500 mt-0.5">${b.author}</p>
+          <p class="text-xs text-amber-900/90 bg-amber-50/80 p-2 rounded-lg mt-2 line-clamp-2 leading-snug">💡 ${b.reason}</p>
+        </div>
+        <div class="mt-3 pt-2 border-t flex items-center justify-between">
+          <span class="text-sm font-bold text-liwen-red">${money(b.price)}</span>
+          <span class="text-xs text-emerald-700 font-bold">💬 ${reviewsOf(b.id).length} 評價</span>
+        </div>
+      </div>`;
+
+    // 單選卡（階段、配送、付款共用）
+    const options = (map, cur, act, key = '') => `<div class="space-y-2.5">${Object.entries(map).map(([k, o]) => {
+      const on = k === cur;
+      return `
+        <div data-a="${act}" data-k="${key}" data-v="${k}" class="flex items-start p-3.5 border-2 rounded-xl cursor-pointer transition ${on ? 'border-liwen-red bg-white' : 'border-slate-200 bg-white/60 hover:bg-white'}">
+          <div class="mt-1 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${on ? 'border-liwen-red' : 'border-slate-400'}">${on ? '<div class="w-2 h-2 rounded-full bg-liwen-red"></div>' : ''}</div>
+          <div class="ml-3">
+            <div class="text-sm font-bold ${on ? 'text-liwen-red' : 'text-slate-800'}">${o.label}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${o.desc}</div>
+          </div>
+        </div>`;
+    }).join('')}</div>`;
+
+    const sheetHead = (title, modalId) => `
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200 shrink-0">
+        <h3 class="font-serif font-bold text-lg text-liwen-navy">${title}</h3>
+        <button data-a="close" data-v="${modalId}" class="p-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>`;
+
+    /* ==========================================================================
+       主畫面
+       ========================================================================== */
+    const kwHint = () => `
+      <div class="p-3.5 bg-white rounded-2xl border border-liwen-border">
+        <div class="text-sm font-bold text-liwen-navy mb-2.5">熱門搜尋</div>
+        <div class="flex flex-wrap gap-2">${kwChips()}</div>
+        <button data-a="filterModal" class="mt-3 w-full py-2.5 rounded-xl bg-liwen-sand text-liwen-darkRed text-sm font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>回答幾個問題，幫我找適合的書
+        </button>
+      </div>`;
+
+    const homeView = () => `
+      ${kwHint()}
+      <section>
+        <div class="mb-3">${h2('熱門書籍排行榜')}</div>
+        <div class="space-y-3">${BOOKS.filter(b => b.rank).sort((x, y) => x.rank - y.rank).map(b => row(b, { rank: b.rank })).join('')}</div>
+      </section>
+      <section class="pt-3 border-t border-liwen-border">
+        <div class="mb-3">${h2('全部書籍', 'border-amber-600')}</div>
+        <div class="grid grid-cols-2 gap-3">${BOOKS.map(card).join('')}</div>
+      </section>`;
+
+    function resultsView() {
+      const list = results(), { keys } = analyze();
+      const cutText = t => esc(t.trim().length > 8 ? t.trim().slice(0, 8) + '…' : t.trim());
+      const conds = [
+        terms().length && ['q', `🔍 ${esc(S.q.trim())}`],
+        S.f.grade && ['grade', GRADES[S.f.grade].label],
+        S.f.want.trim() && ['want', `想買：${cutText(S.f.want)}`],
+        S.f.worry.trim() && ['worry', `煩惱：${cutText(S.f.worry)}`],
+        S.f.budget && ['budget', `${S.f.budget} 元內`]
+      ].filter(Boolean);
+      return `
+        <div class="flex flex-wrap items-center gap-2">
+          ${conds.map(([k, l]) => `<button data-a="clear" data-v="${k}" class="px-3 py-1 rounded-full text-xs font-bold bg-liwen-red text-white">${l} ✕</button>`).join('')}
+          <button data-a="clear" data-v="all" class="text-xs text-slate-500 underline ml-auto">清除全部</button>
+        </div>
+        <div class="text-sm text-slate-600">找到 <b class="text-liwen-red">${list.length}</b> 本符合的書籍</div>
+        ${quizUsed() ? `<p class="text-xs text-slate-500 -mt-3">${keys.length ? `分析到的關鍵詞：${keys.join('、')}。` : ''}依主題相符度、階段與同儕好評排序。</p>` : ''}
+        <div class="space-y-3">
+          ${list.length ? list.map(({ b, a, hit }) => row(b, {
+            score: quizUsed() ? a.score : 0,
+            hint: [...(quizUsed() ? a.why : []), ...(terms().length ? [`關鍵字出現在${hit.join('、')}`] : [])].join('，')
+          })).join('') : `
+            <div class="p-5 text-center bg-white rounded-2xl border border-dashed border-slate-300">
+              <p class="text-sm font-bold text-slate-600">找不到符合的書籍</p>
+              <p class="text-xs text-slate-400 mt-1">試試更短的關鍵字、換個說法，或放寬問答條件</p>
+              <div class="flex flex-wrap justify-center gap-2 mt-3">${kwChips()}</div>
+            </div>`}
+        </div>`;
+    }
+
+    function shelfView() {
+      const saved = BOOKS.filter(b => b.liked);
+      return `
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-serif font-bold text-xl text-liwen-navy">我的收藏書櫃</h2>
+            <p class="text-sm text-slate-500 mt-0.5">點擊愛心收藏的書籍都會保存在這裡</p>
+          </div>
+          <span class="text-sm bg-liwen-red text-white font-bold px-3 py-1 rounded-full">${saved.length} 本</span>
+        </div>
+        <div class="space-y-3">
+          ${saved.length ? saved.map(b => row(b, { shelf: true })).join('') : `
+            <div class="bg-white p-8 rounded-2xl border border-dashed border-slate-300 text-center">
+              <p class="text-base font-bold text-slate-600">目前還沒有收藏的書籍</p>
+              <p class="text-sm text-slate-400 mt-1">點擊書籍旁的「愛心」即可加入書櫃</p>
+              <button data-a="nav" data-v="home" class="mt-4 px-5 py-2 bg-liwen-red text-white text-sm rounded-xl font-bold">去逛逛推薦書單</button>
+            </div>`}
+        </div>`;
+    }
+
+
+    /* ==========================================================================
+       二手書寄賣
+       ========================================================================== */
+    const suggest = (orig, cond) => Math.round(orig * COND[cond].rate / 10) * 10;
+    const cashOf = price => Math.round(price * (1 - COMMISSION));
+    const creditOf = price => Math.round(cashOf(price) * (1 + BONUS));
+    const sellPrice = () => +S.sell.price || suggest(+S.sell.orig || 0, S.sell.cond);
+    const catalogMatch = q => {
+      const t = q.trim().replace(/-/g, '').toLowerCase();
+      return t.length >= 2 ? BOOKS.find(b => b.isbn.replace(/-/g, '') === t || b.title.toLowerCase().includes(t)) : null;
+    };
+
+    const usedRow = b => `
+      <div class="bg-white p-3.5 rounded-2xl border border-liwen-border shadow-sm flex items-center gap-3">
+        ${cover(b, 'w-14 h-20 p-1.5 rounded-lg')}
+        <div class="flex-1 min-w-0">
+          <span class="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold border border-amber-200">二手・${COND[b.cond].label}</span>
+          <h3 class="font-serif font-bold text-base text-liwen-navy truncate mt-1">${b.title}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${b.author}</p>
+          <p class="mt-0.5"><span class="text-sm font-bold text-liwen-red">${money(b.price)}</span> <span class="text-xs text-slate-400 line-through">${money(b.orig)}</span></p>
+        </div>
+        <button data-a="add" data-v="${b.id}" class="px-3 py-1.5 text-xs bg-liwen-navy text-white rounded-lg font-bold hover:bg-slate-800 shrink-0">+ 購物車</button>
+      </div>`;
+
+    const mineRow = m => {
+      const demo = (label, id) => `<button data-a="adv" data-v="${id}" class="mt-3 w-full py-2 rounded-lg border border-dashed border-slate-300 text-xs text-slate-500 hover:bg-stone-50">示範：${label}</button>`;
+      const body = {
+        review:  `<p class="text-xs text-slate-500 mt-2.5">請把書${m.ship === 'mail' ? '寄' : '送'}到麗文，驗收通過後才會上架。</p>${demo('驗收通過，上架販售', m.id)}`,
+        selling: `<p class="text-xs text-slate-500 mt-2.5">已上架，等待買家下單。</p>${demo('書已售出', m.id)}`,
+        sold:    `<p class="text-xs text-slate-500 mt-2.5">書已售出，請選擇收款方式：</p>
+                  <div class="grid grid-cols-2 gap-2 mt-2">
+                    <button data-a="settle" data-v="${m.id}" data-k="cash" class="py-2.5 rounded-xl border-2 border-slate-200 text-sm font-bold text-slate-700 hover:bg-stone-50">領現金<br><span class="text-liwen-red">${money(cashOf(m.price))}</span></button>
+                    <button data-a="settle" data-v="${m.id}" data-k="credit" class="py-2.5 rounded-xl bg-liwen-red text-white text-sm font-bold hover:bg-liwen-darkRed">換購書金<br>${money(creditOf(m.price))}<span class="text-xs font-normal">（多 ${BONUS * 100}%）</span></button>
+                  </div>`,
+        paid:    `<p class="text-xs text-slate-500 mt-2.5">${m.payout === 'cash' ? `現金 ${money(cashOf(m.price))} 將於 7 個工作天內匯入你的帳戶。` : `購書金 ${money(creditOf(m.price))} 已入帳，結帳時可以折抵。`}</p>`
+      }[m.status];
+      return `
+        <div class="bg-white p-3.5 rounded-2xl border border-liwen-border shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h3 class="font-serif font-bold text-sm text-liwen-navy truncate">${esc(m.title)}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">${COND[m.cond].label}・售價 ${money(m.price)}・${SHIP[m.ship].label}</p>
+            </div>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${STATUS[m.status][1]}">${STATUS[m.status][0]}</span>
+          </div>
+          ${body}
+        </div>`;
+    };
+
+    const usedView = () => `
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-serif font-bold text-xl text-liwen-navy">二手書寄賣</h2>
+          <p class="text-sm text-slate-500 mt-0.5">學生上架，麗文驗收出貨</p>
+        </div>
+        <div class="text-right"><div class="text-xs text-slate-400">我的購書金</div><div class="text-base font-bold text-liwen-red">${money(S.credit)}</div></div>
+      </div>
+      <div class="p-3.5 bg-white rounded-2xl border border-liwen-border">
+        <div class="text-sm font-bold text-liwen-navy mb-2">怎麼賣？</div>
+        <ol class="space-y-1.5 text-sm text-slate-600 list-decimal list-inside">
+          <li>輸入書名或 ISBN，選書況，系統建議售價</li>
+          <li>把書送到麗文驗收，通過後上架</li>
+          <li>賣出後由麗文出貨給買家</li>
+          <li>你選領現金，或換購書金</li>
+        </ol>
+        <p class="text-xs text-slate-500 mt-2.5">麗文抽成 ${COMMISSION * 100}%；選購書金再多 ${BONUS * 100}%。</p>
+        <button data-a="sellModal" class="mt-3 w-full py-3 rounded-xl bg-liwen-red text-white font-bold text-sm hover:bg-liwen-darkRed shadow-md">我要賣書</button>
+      </div>
+      ${S.mine.length ? `<section><div class="mb-3">${h2('我的寄賣', 'border-amber-600')}</div><div class="space-y-3">${S.mine.map(mineRow).join('')}</div></section>` : ''}
+      <section>
+        <div class="mb-3">${h2('二手書專區')}</div>
+        <div class="space-y-3">${USED.length ? USED.map(usedRow).join('') : '<div class="p-5 text-center text-sm text-slate-400 bg-white rounded-xl">目前沒有二手書</div>'}</div>
+      </section>`;
+
+    function renderSell() {
+      const s = S.sell;
+      const field = 'mt-1 w-full bg-white px-3 py-2.5 text-sm rounded-xl border border-liwen-border focus:outline-none focus:border-liwen-red';
+      $('sellSheet').innerHTML = `
+        ${sheetHead('我要賣二手書', 'sellModal')}
+        <div class="mt-4 space-y-4">
+          <label class="block">
+            <span class="text-xs font-bold text-slate-600">書名或 ISBN</span>
+            <input id="sQ" value="${esc(s.q)}" placeholder="例：普通心理學，或 978-957-732-155-2" oninput="sellInput('q', this.value)" class="${field}">
+            <span id="sMatch" class="block text-xs text-emerald-700 mt-1">${esc(s.match)}</span>
+          </label>
+          <label class="block">
+            <span class="text-xs font-bold text-slate-600">新書原價（NT$）</span>
+            <input id="sOrig" type="number" inputmode="numeric" value="${esc(String(s.orig))}" oninput="sellInput('orig', this.value)" class="${field}">
+          </label>
+          <div><div class="text-xs font-bold text-slate-600 mb-2">書況</div>${options(COND, s.cond, 'sellPick', 'cond')}</div>
+          <div><div class="text-xs font-bold text-slate-600 mb-2">送書方式</div>${options(SHIP, s.ship, 'sellPick', 'ship')}</div>
+          <label class="block">
+            <span class="text-xs font-bold text-slate-600">售價（NT$）</span>
+            <input id="sPrice" type="number" inputmode="numeric" value="${esc(String(s.price))}" oninput="sellInput('price', this.value)" class="${field}">
+          </label>
+          <div id="sPreview"></div>
+        </div>
+        <button data-a="sellSubmit" class="mt-5 w-full py-3.5 rounded-xl bg-liwen-red text-white font-bold hover:bg-liwen-darkRed shadow-md">送出上架申請</button>`;
+      updateSellPreview();
+      lucide.createIcons();
+    }
+
+    // 打字時只更新預覽，不重畫整個表單（避免輸入框失去焦點）
+    function sellInput(k, v) {
+      S.sell[k] = v;
+      if (k === 'q') {
+        const b = catalogMatch(v);
+        S.sell.match = b ? `找到《${b.title}》，新書原價 ${money(b.price)}` : '';
+        $('sMatch').textContent = S.sell.match;
+        if (b) { S.sell.orig = b.price; S.sell.price = ''; $('sOrig').value = b.price; $('sPrice').value = ''; }
+      }
+      if (k === 'orig') { S.sell.price = ''; $('sPrice').value = ''; }
+      updateSellPreview();
+    }
+
+    function updateSellPreview() {
+      const orig = +S.sell.orig || 0, price = sellPrice();
+      $('sPrice').placeholder = orig ? `系統建議 ${suggest(orig, S.sell.cond)}` : '輸入原價後顯示建議售價';
+      $('sPreview').innerHTML = orig && price ? `
+        <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-900 space-y-1">
+          <div class="flex justify-between"><span>售價</span><b>${money(price)}</b></div>
+          <div class="flex justify-between"><span>麗文抽成 ${COMMISSION * 100}%</span><span>− ${money(price - cashOf(price))}</span></div>
+          <div class="flex justify-between border-t border-amber-200 pt-1"><span>選現金可得</span><b>${money(cashOf(price))}</b></div>
+          <div class="flex justify-between"><span>選購書金可得</span><b class="text-liwen-red">${money(creditOf(price))}</b></div>
+        </div>` : '';
+    }
+
+    function submitSell() {
+      const s = S.sell, b = catalogMatch(s.q), orig = +s.orig, price = sellPrice();
+      const err = !s.q.trim() ? '請輸入書名或 ISBN' : !(orig > 0) ? '請輸入新書原價' : price > orig ? '售價不能高於新書原價' : '';
+      if (err) return toast(err);
+      S.mine.unshift({ id: 'm' + Date.now(), title: b ? b.title : s.q.trim(), orig, price, cond: s.cond, ship: s.ship, status: 'review' });
+      S.sell = { q: '', orig: '', cond: 'new', ship: 'mail', price: '', match: '' };
+      closeModal('sellModal');
+      go('used');
+      toast('已送出上架申請，請把書送到麗文驗收');
+    }
+
+    const NAV = [['home', 'home', '首頁探索'], ['shelf', 'heart', '我的書櫃'], ['used', 'recycle', '二手書'], ['cart', 'shopping-bag', '購物車']];
+
+    function render() {
+      const act = isActive();
+      const nFilters = Object.values(S.f).filter(Boolean).length;
+      const saved = BOOKS.filter(b => b.liked).length, qty = cartQty();
+
+      $('clearQ').classList.toggle('hidden', !S.q);
+      $('filterBadge').textContent = nFilters;  $('filterBadge').classList.toggle('hidden', !nFilters);
+      $('cartBadge').textContent = qty;         $('cartBadge').classList.toggle('hidden', !qty);
+
+
+      $('content').innerHTML = S.view === 'shelf' ? shelfView() : S.view === 'used' ? usedView() : act ? resultsView() : homeView();
+
+      const current = S.view;
+      $('nav').innerHTML = NAV.map(([k, icon, label]) => {
+        const n = k === 'shelf' ? saved : k === 'cart' ? qty : 0;
+        return `
+          <button data-a="nav" data-v="${k}" class="relative flex flex-col items-center ${k === current ? 'text-liwen-red font-bold' : 'text-slate-600 hover:text-liwen-navy font-medium'}">
+            <i data-lucide="${icon}" class="w-5 h-5"></i><span class="text-xs mt-1">${label}</span>
+            ${n ? `<span class="absolute -top-1 -right-2 ${k === 'cart' ? 'bg-liwen-navy' : 'bg-liwen-red'} text-white text-xs font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">${n}</span>` : ''}
+          </button>`;
+      }).join('');
+
+      if (isOpen('bookModal')) renderBook();
+      if (isOpen('cartModal')) renderCart();
+      if (isOpen('filterModal')) renderFilter();
+      lucide.createIcons();
+    }
+
+    function go(view) {
+      clearSearch(); clearFilters();
+      S.view = view;
+      render();
+      $('content').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setQuery(v) {
+      S.q = v; S.view = 'home';
+      render();
+      $('content').scrollTop = 0;
+    }
+
+    /* ==========================================================================
+       彈窗：篩選、書籍詳情、購物車
+       ========================================================================== */
+    function renderFilter() {
+      const Q = QUIZ[S.step], last = S.step === QUIZ.length - 1, n = results().length;
+      let body;
+      if (Q.key === 'grade') {
+        const all = [...Object.entries(GRADES).map(([k, g]) => [k, g.label]), ['', '不確定']];
+        body = `<div class="grid grid-cols-3 gap-2 [&>button]:w-full">${all.map(([k, l]) => chip(!!k && S.f.grade === k, l, `data-a="pick" data-k="grade" data-v="${k}"`)).join('')}</div>`;
+      } else if (Q.eg) {
+        body = `
+          <p class="text-xs text-slate-500 mb-2">用自己的話寫幾個字就好，系統會分析你寫的內容來推薦。</p>
+          <textarea id="qText" rows="3" placeholder="${Q.ph}" oninput="S.f.${Q.key}=this.value"
+            class="w-full bg-white px-3 py-2.5 text-sm rounded-xl border border-liwen-border focus:outline-none focus:border-liwen-red">${esc(S.f[Q.key])}</textarea>
+          <div class="text-xs text-slate-400 mt-3 mb-1.5">也可以點下面的例子：</div>
+          <div class="flex flex-wrap gap-2">${Q.eg.map(t => chip(false, t, `data-a="fill" data-k="${Q.key}" data-v="${t}"`)).join('')}</div>`;
+      } else {
+        const opts = Object.fromEntries(Object.entries(Q.opts).map(([k, o]) => [k, { label: o.label, desc: o.desc || '&nbsp;' }]));
+        body = options(opts, String(S.f.budget), 'pick', 'budget');
+      }
+      $('filterSheet').innerHTML = `
+        ${sheetHead('幫我找書', 'filterModal')}
+        <div class="flex items-center gap-1.5 mt-3">
+          ${QUIZ.map((_, i) => `<div class="h-1.5 flex-1 rounded-full ${i <= S.step ? 'bg-liwen-red' : 'bg-slate-200'}"></div>`).join('')}
+        </div>
+        <div class="text-xs text-slate-400 mt-2">第 ${S.step + 1} / ${QUIZ.length} 題</div>
+        <h4 class="font-serif font-bold text-lg text-liwen-navy mt-1 mb-3">${Q.q}</h4>
+        ${body}
+        <div class="mt-5 flex gap-2.5">
+          ${S.step ? `<button data-a="step" data-v="-1" class="px-5 py-3 rounded-xl border-2 border-slate-200 text-slate-600 font-bold text-sm">上一題</button>` : ''}
+          ${last
+            ? `<button data-a="close" data-v="filterModal" class="flex-1 py-3 rounded-xl bg-liwen-red text-white font-bold text-sm hover:bg-liwen-darkRed shadow-md">${isActive() ? `看推薦書單（${n} 本）` : '關閉'}</button>`
+            : `<button data-a="step" data-v="1" class="flex-1 py-3 rounded-xl bg-liwen-navy text-white font-bold text-sm hover:bg-slate-800">下一題</button>`}
+        </div>
+        <button data-a="clear" data-v="filters" class="mt-3 w-full text-xs text-slate-500 underline">重新作答</button>`;
+    }
+
+    function renderBook() {
+      const b = byId(S.book);
+      if (!b) return;
+      const revs = reviewsOf(b.id), draft = $('rvInput')?.value || '';
+      $('bookSheet').innerHTML = `
+        <div class="flex justify-between items-center mb-3">
+          <span class="text-xs font-bold bg-liwen-sand text-liwen-darkRed px-3 py-1 rounded-full">${b.tag}</span>
+          <button data-a="close" data-v="bookModal" class="p-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="flex gap-4">
+          ${cover(b, 'w-24 h-36 rounded-lg p-2.5', '麗文書局')}
+          <div class="flex-1">
+            <h3 class="font-serif font-bold text-lg text-liwen-navy leading-snug">${b.title}</h3>
+            <p class="text-sm text-slate-600 mt-1">作者：${b.author}</p>
+            <p class="text-xs text-slate-400 mt-0.5">ISBN：${b.isbn}</p>
+            <div class="mt-2.5 flex items-baseline gap-2">
+              <span class="text-xl font-bold text-liwen-red">${money(b.price)}</span>
+              <span class="text-sm text-slate-400 line-through">${money(b.orig)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-xl">
+          <div class="text-sm font-bold text-amber-800 mb-1">💡 推薦理由</div>
+          <p class="text-sm text-amber-900 leading-relaxed">${b.reason}</p>
+        </div>
+        <div class="mt-3.5">
+          <div class="text-sm font-bold text-liwen-navy mb-1">內容簡介</div>
+          <p class="text-sm text-slate-600 leading-relaxed">${b.summary}</p>
+        </div>
+
+        <div class="mt-4 pt-3.5 border-t border-slate-200">
+          <div class="text-sm font-bold text-liwen-navy flex items-center gap-1.5 mb-2.5">
+            <span>👥 同儕真實評價</span>
+            <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-xs">${revs.length} 則</span>
+          </div>
+          <div class="space-y-2.5 max-h-44 overflow-y-auto pr-1">
+            ${revs.length ? revs.map(r => `
+              <div class="p-3 bg-stone-50 rounded-xl border border-stone-200/80">
+                <div class="flex items-center justify-between mb-1.5">
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">${r.name[0]}</span>
+                    <span class="text-xs font-bold text-slate-800">${r.name}</span>
+                  </div>
+                  <button data-a="upvote" data-v="${r.id}" class="flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full ${r.up ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-white border text-slate-600'}">
+                    <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i><span>${r.votes}</span>
+                  </button>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed">「${esc(r.quote)}」</p>
+              </div>`).join('') : `<div class="p-3.5 bg-stone-50 rounded-xl text-center text-sm text-slate-400">目前還沒有人評價這本書，搶先分享你的心得吧！</div>`}
+          </div>
+          <div class="mt-3 flex gap-2">
+            <input id="rvInput" placeholder="寫下你對這本書的評價或心得..." onkeydown="if(event.key==='Enter'&&!event.isComposing)addReview()"
+              class="text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex-1 focus:outline-none focus:border-liwen-red">
+            <button data-a="review" class="text-sm bg-liwen-navy text-white px-4 py-2 rounded-xl font-bold hover:bg-slate-800 shrink-0">發布</button>
+          </div>
+        </div>
+
+        <div class="mt-5 flex gap-2.5">
+          <button data-a="like" data-v="${b.id}" class="flex-1 py-3 rounded-xl border-2 border-liwen-red text-liwen-red font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-red-50 transition">
+            <i data-lucide="heart" class="w-4 h-4"></i><span>${b.liked ? '已在書櫃中' : '加入書櫃'}</span>
+          </button>
+          <button data-a="addClose" data-v="${b.id}" class="flex-1 py-3 rounded-xl bg-liwen-red text-white font-bold text-sm flex items-center justify-center gap-1.5 hover:bg-liwen-darkRed transition shadow-md">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i><span>加入購物車</span>
+          </button>
+        </div>`;
+      $('rvInput').value = draft;
+    }
+
+    function renderCart() {
+      const items = cartItems();
+      $('cartSheet').innerHTML = `
+        ${sheetHead('麗文購書購物車', 'cartModal')}
+        <div class="flex-1 overflow-y-auto py-3 space-y-3">
+          ${items.length ? items.map(({ b, qty }) => `
+            <div class="p-3 bg-stone-50 rounded-2xl border border-slate-200 flex items-center gap-3">
+              ${cover(b, 'w-12 h-16 p-1.5 rounded-lg')}
+              <div class="flex-1 min-w-0">
+                <h4 class="font-serif font-bold text-sm text-liwen-navy truncate">${b.title}</h4>
+                ${b.used ? `<span class="text-xs text-amber-800">二手・${COND[b.cond].label}</span>` : ''}
+                <p class="text-xs text-slate-500 mt-0.5">單價 ${money(b.price)}</p>
+                <div class="flex items-center gap-2.5 mt-2">
+                  <button data-a="qty" data-v="${b.id}" data-k="-1" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold text-sm hover:bg-slate-100">-</button>
+                  <span class="text-sm font-bold w-5 text-center">${qty}</span>
+                  <button ${b.used ? 'disabled' : ''} data-a="qty" data-v="${b.id}" data-k="1" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold text-sm hover:bg-slate-100 disabled:opacity-30">+</button>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-bold text-liwen-red">${money(b.price * qty)}</div>
+                <button data-a="qty" data-v="${b.id}" data-k="-99" class="text-xs text-slate-400 hover:text-liwen-red underline mt-2">刪除</button>
+              </div>
+            </div>`).join('') : `
+            <div class="py-12 text-center">
+              <p class="text-base font-bold text-slate-600">購物車目前是空的</p>
+              <p class="text-sm text-slate-400 mt-1">快去挑選想購買的學術專書吧！</p>
+            </div>`}
+        </div>
+        ${items.length ? `
+          <div class="pt-3 border-t border-slate-200 shrink-0 space-y-3">
+            <div class="flex items-center justify-between text-sm text-slate-600">
+              <span>學生會員優惠</span><span class="text-emerald-700 font-bold">全館免運費</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-base font-bold text-slate-800">應付總金額</span>
+              <span class="text-2xl font-bold text-liwen-red">${money(cartTotal())}</span>
+            </div>
+            <button data-a="checkout" class="w-full py-3.5 rounded-xl bg-liwen-red text-white font-bold text-base hover:bg-liwen-darkRed transition shadow-md flex items-center justify-center gap-2">
+              <i data-lucide="credit-card" class="w-5 h-5"></i><span>前往結帳</span>
+            </button>
+          </div>` : ''}`;
+    }
+
+    /* ==========================================================================
+       結帳頁：填資料 → 送出訂單 → 訂單完成
+       ========================================================================== */
+    function renderCheckout() {
+      $('checkout').innerHTML = S.done ? successView() : checkoutForm();
+      lucide.createIcons();
+    }
+
+    function checkoutForm() {
+      const o = S.order, d = DELIVERY[o.delivery];
+      const block = (title, body) => `<section><h3 class="font-bold text-sm text-liwen-navy mb-2">${title}</h3>${body}</section>`;
+      const input = (label, key, ph, attrs = '') => `
+        <label class="block">
+          <span class="text-xs font-bold text-slate-600">${label}</span>
+          <input value="${esc(o[key])}" placeholder="${ph}" oninput="S.order.${key}=this.value" ${attrs}
+            class="mt-1 w-full bg-white px-3 py-2.5 text-sm rounded-xl border border-liwen-border focus:outline-none focus:border-liwen-red">
+        </label>`;
+      return `
+        <div class="px-4 pt-4 pb-3 border-b border-liwen-border flex items-center gap-1 shrink-0">
+          <button data-a="backToCart" class="p-2 -ml-2 rounded-xl text-liwen-navy hover:bg-white"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+          <h2 class="font-serif font-bold text-lg text-liwen-navy">結帳</h2>
+        </div>
+        <div class="flex-1 overflow-y-auto hide-scrollbar px-4 py-4 space-y-5">
+          ${block('訂購商品', `
+            <div class="bg-white rounded-2xl border border-liwen-border p-3.5 space-y-2">
+              ${cartItems().map(({ b, qty }) => `
+                <div class="flex items-center gap-2 text-sm">
+                  <span class="flex-1 truncate">${b.title}${b.used ? '（二手）' : ''}</span>
+                  <span class="text-slate-500">× ${qty}</span>
+                  <span class="font-bold w-24 text-right">${money(b.price * qty)}</span>
+                </div>`).join('')}
+              <div class="pt-2 border-t border-slate-200 flex justify-between text-xs text-slate-500"><span>運費（學生會員）</span><span class="text-emerald-700 font-bold">免運費</span></div>
+              ${creditUsed() ? `<div class="flex justify-between text-xs text-slate-500"><span>購書金折抵</span><span class="text-liwen-red font-bold">− ${money(creditUsed())}</span></div>` : ''}
+            </div>`)}
+          ${block('收件資料', `
+            <div class="space-y-3">
+              ${input('收件人姓名', 'name', '請輸入姓名')}
+              ${input('手機號碼', 'phone', '09xxxxxxxx', 'type="tel" inputmode="numeric" maxlength="10"')}
+            </div>`)}
+          ${block('配送方式', `
+            ${options(DELIVERY, o.delivery, 'order', 'delivery')}
+            ${d.field ? `<div class="mt-3">${input(d.field, 'addr', d.ph)}</div>` : ''}`)}
+          ${S.credit ? block('購書金', `
+            <div data-a="toggleCredit" class="flex items-center justify-between p-3.5 border-2 rounded-xl cursor-pointer ${o.useCredit ? 'border-liwen-red bg-white' : 'border-slate-200 bg-white/60'}">
+              <div><div class="text-sm font-bold text-slate-800">使用購書金折抵</div><div class="text-xs text-slate-500 mt-0.5">餘額 ${money(S.credit)}</div></div>
+              <span class="text-sm font-bold ${o.useCredit ? 'text-liwen-red' : 'text-slate-400'}">${o.useCredit ? '− ' + money(creditUsed()) : '未使用'}</span>
+            </div>`) : ''}
+          ${block('付款方式', options(PAYS, o.pay, 'order', 'pay'))}
+        </div>
+        <div class="px-4 py-3 bg-white border-t border-liwen-border shrink-0 flex items-center gap-3">
+          <div>
+            <div class="text-xs text-slate-500">應付總額</div>
+            <div class="text-xl font-bold text-liwen-red">${money(payable())}</div>
+          </div>
+          <button data-a="place" class="flex-1 py-3.5 rounded-xl bg-liwen-red text-white font-bold hover:bg-liwen-darkRed transition shadow-md">送出訂單</button>
+        </div>`;
+    }
+
+    function successView() {
+      const d = S.done;
+      const line = (k, v) => `<div class="flex justify-between gap-3"><span class="text-slate-500">${k}</span><span class="font-bold text-slate-800 text-right">${v}</span></div>`;
+      return `
+        <div class="flex-1 overflow-y-auto hide-scrollbar px-6 pt-16 text-center">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center"><i data-lucide="check" class="w-9 h-9"></i></div>
+          <h2 class="font-serif font-bold text-xl text-liwen-navy mt-4">訂單已成立</h2>
+          <p class="text-sm text-slate-500 mt-1">感謝您的購買，我們會盡快為您備貨</p>
+          <div class="mt-6 p-4 bg-white rounded-2xl border border-liwen-border text-left text-sm space-y-2.5">
+            ${line('訂單編號', d.no)}
+            ${line('商品數量', `${d.qty} 本`)}
+            ${line('配送方式', DELIVERY[d.delivery].label)}
+            ${line('付款方式', PAYS[d.pay].label)}
+            ${d.credit ? line('購書金折抵', `− ${money(d.credit)}`) : ''}
+            ${line('實付金額', `<span class="text-liwen-red">${money(d.total)}</span>`)}
+          </div>
+          ${d.pay === 'atm' ? '<p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mt-3 text-left">請於 3 日內完成轉帳（原型示範，無實際帳號）。</p>' : ''}
+          <button data-a="finish" class="mt-6 w-full py-3.5 rounded-xl bg-liwen-red text-white font-bold hover:bg-liwen-darkRed shadow-md">繼續逛逛</button>
+        </div>`;
+    }
+
+    function placeOrder() {
+      const o = S.order, d = DELIVERY[o.delivery];
+      const err = !o.name.trim() ? '請填寫收件人姓名'
+        : !/^09\d{8}$/.test(o.phone) ? '手機號碼格式不正確（09 開頭，共 10 碼）'
+        : d.field && !o.addr.trim() ? `請填寫${d.field}` : '';
+      if (err) return toast(err);
+
+      S.done = { no: 'LW' + Date.now().toString().slice(-8), qty: cartQty(), total: payable(), credit: creditUsed(), delivery: o.delivery, pay: o.pay };
+      S.credit -= creditUsed();
+      S.order.useCredit = false;
+      USED = USED.filter(u => !CART[u.id]);       // 買走的二手書從專區下架
+      CART = {};
+      render();
+      renderCheckout();
+    }
+
+    /* ==========================================================================
+       事件：所有按鈕用 data-a 指定動作，data-v / data-k 帶參數，統一在這裡處理
+       ========================================================================== */
+    const A = {
+      wide: () => {
+        S.wide = !S.wide;
+        $('app').className = `w-full ${S.wide ? 'max-w-2xl' : 'max-w-[430px]'} transition-all duration-300`;
+        $('wideText').textContent = S.wide ? '還原手機框' : '切換寬屏';
+      },
+
+      // 導覽
+      nav: v => v === 'cart' ? openCart() : go(v),
+
+      // 搜尋與篩選
+      kw: v => { $('q').value = v; setQuery(v); },
+      filterModal: () => { S.step = 0; show('filterModal', true); render(); },
+      pick: (v, k) => { S.f[k] = v; S.view = 'home'; if (S.step < QUIZ.length - 1) S.step++; render(); },
+      step: v => { S.step += +v; render(); },
+      fill: (v, k) => { const t = S.f[k].trim(); S.f[k] = t ? `${t}、${v}` : v; renderFilter(); },
+      clear: v => {
+        if (v === 'q' || v === 'all') clearSearch();
+        if (v === 'all' || v === 'filters') clearFilters(); else if (v !== 'q') S.f[v] = '';
+        if (v === 'filters') S.step = 0;
+        render();
+      },
+
+      // 書籍
+      open: id => { S.book = id; show('bookModal', true); render(); },
+      close: id => closeModal(id),
+      like: id => {
+        const b = byId(id);
+        b.liked = !b.liked;
+        render();
+        toast(b.liked ? `已將《${b.title}》加入我的書櫃` : '已從書櫃移除');
+      },
+      upvote: id => { const r = REVIEWS.find(x => x.id === id); r.up = !r.up; r.votes += r.up ? 1 : -1; render(); },
+      review: () => addReview(),
+
+      // 購物車與結帳
+      sellModal: () => { renderSell(); show('sellModal', true); },
+      sellPick: (v, k) => { S.sell[k] = v; if (k === 'cond') S.sell.price = ''; renderSell(); },
+      sellSubmit: () => submitSell(),
+      adv: id => { const m = S.mine.find(x => x.id === id); m.status = { review: 'selling', selling: 'sold' }[m.status]; render(); },
+      settle: (id, k) => {
+        const m = S.mine.find(x => x.id === id);
+        m.status = 'paid'; m.payout = k;
+        if (k === 'credit') S.credit += creditOf(m.price);
+        render();
+        toast(k === 'credit' ? `購書金 ${money(creditOf(m.price))} 已入帳` : '已送出匯款申請');
+      },
+      toggleCredit: () => { S.order.useCredit = !S.order.useCredit; renderCheckout(); },
+      cart: () => openCart(),
+      add: id => addToCart(id),
+      addClose: id => { addToCart(id); closeModal('bookModal'); },
+      qty: (id, d) => { if (byId(id).used && +d > 0) return toast('二手書每本只有 1 件'); CART[id] += +d; if (CART[id] <= 0) delete CART[id]; render(); },
+      checkout: () => {
+        if (!cartQty()) return;
+        closeModal('cartModal');
+        S.done = null;
+        show('checkout', true);
+        renderCheckout();
+      },
+      backToCart: () => { show('checkout', false); openCart(); },
+      order: (v, k) => { S.order[k] = v; renderCheckout(); },
+      place: () => placeOrder(),
+      finish: () => { S.done = null; show('checkout', false); go('home'); }
+    };
+
+    document.addEventListener('click', e => {
+      const el = e.target.closest('[data-a]');           // 點到最內層的按鈕
+      if (el) A[el.dataset.a](el.dataset.v, el.dataset.k);
+      else if (e.target.classList.contains('modal')) closeModal(e.target.id);   // 點彈窗背景關閉
+    });
+
+    function openCart() { show('cartModal', true); render(); }
+
+    function addToCart(id) {
+      if (byId(id).used && CART[id]) return toast('這本二手書只有 1 件，已在購物車中');
+      CART[id] = (CART[id] || 0) + 1;
+      render();
+      toast(`已將《${byId(id).title}》加入購物車`);
+    }
+
+    function addReview() {
+      const text = $('rvInput').value.trim();
+      if (!text) return toast('請先輸入評價內容');
+      REVIEWS.unshift({ id: 'p_' + Date.now(), bookId: S.book, name: '我 (體驗測試者)', quote: text, votes: 1, up: true });
+      $('rvInput').value = '';
+      render();
+      toast('已成功發布評價！');
+    }
+
+    window.addEventListener('DOMContentLoaded', render);
+  </script>
+<!-- ===== 以下為新增功能：會員登入與管理後台（原型版，資料存在瀏覽器） ===== -->
+<style>
+#lx{position:fixed;inset:0;z-index:110;overflow:auto;background:rgba(15,23,42,.7);padding:20px;color:#1B2A4A}
+#lx[hidden],#lx [hidden]{display:none}
+#lx form{max-width:380px;margin:6vh auto;padding:28px;background:#fff;border-top:6px solid #B93826}
+#lx label{display:block;font-size:13px;margin-top:10px}#lx input,#lx select,#lx form button{width:100%;padding:11px 14px;border:1px solid #cfc6b4;border-radius:8px;margin-top:10px}
+#lx #go{background:#B93826;color:#fff;border:0}#lx .l{border:0;color:#B93826;text-decoration:underline}#lx .e{color:#B93826;min-height:1.5em;margin-top:8px}
+#ax{position:fixed;inset:0;z-index:100;overflow:auto;background:#F7F4EE;color:#1B2A4A;padding:20px}
+#ax[hidden],#ax [hidden]{display:none}
+#ax input,#ax button{padding:11px 14px;border:1px solid #cfc6b4;border-radius:8px;margin-top:10px}
+#ax button{background:#B93826;color:#fff;border:0}
+#ax .e{color:#B93826;min-height:1.5em;margin-top:8px}
+#ax nav{margin-top:14px}#ax nav button{background:#fff;color:#1B2A4A}#ax nav button.on{background:#1B2A4A;color:#fff}
+#ax .pg button:disabled{opacity:.35}
+#ax .w{overflow-x:auto;background:#fff;margin:8px 0 20px}#ax table{width:100%;min-width:640px;border-collapse:collapse}
+#ax th,#ax td{padding:10px;border-bottom:1px solid #E8E2D5;text-align:left}#ax h2{font-weight:700;font-size:18px;margin-top:14px}
+</style>
+<div id="lx" hidden>
+  <form>
+    <h2 class="font-serif font-bold text-2xl">會員登入</h2>
+    <input name="name" placeholder="姓名" class="r" value="蘇小八">
+    <input name="phone" placeholder="手機" pattern="09\d{8}" class="r" value="0912345678">
+    <label class="r">生日</label><input name="birthday" type="date" class="r" value="2002-12-28">
+    <label class="r">身分</label><select name="degree" class="r"><option>大學生</option><option selected>碩士生</option><option>博士生</option><option>非學生</option></select>
+    <label class="r">入學年數（第幾年）</label><input name="years" type="number" min="0" max="10" class="r" value="1">
+    <input name="email" type="email" placeholder="Email" required value="su8@example.com">
+    <input name="pw" type="password" placeholder="密碼（至少 6 碼）" minlength="6" required value="123456">
+    <button id="go">登入</button>
+    <p class="e"></p>
+    <button type="button" class="l" id="sw"></button>
+    <button type="button" class="l" id="skip">先繼續逛逛</button>
+  </form>
+</div>
+<div id="bd" hidden style="position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.7);padding:12vh 20px">
+  <div style="max-width:360px;margin:auto;background:#fff;border:8px double #B93826;border-radius:16px;padding:32px;text-align:center;color:#1B2A4A">
+    <div style="font-size:56px">🎂</div><h2 class="font-serif font-black text-2xl" id="bdName"></h2>
+    <p style="margin:12px 0">麗文書局祝你生日快樂，研究與學業順利！</p><p style="color:#B93826;font-weight:700">生日禮金 NT$ 100 已存入購書金</p>
+    <button type="button" id="bdClose" style="margin-top:16px;background:#B93826;color:#fff;padding:10px 24px;border-radius:8px">收下祝福</button>
+  </div>
+</div>
+<div id="ax" hidden>
+  <button id="back">返回</button>
+  <h2 class="font-serif">麗文書局管理後台</h2>
+  <form id="gate"><input type="password" id="key" placeholder="管理密碼" value="123456"> <button>進入後台</button><p class="e"></p></form>
+  <div id="panel" hidden>
+    <p id="sum"></p><input id="kw" placeholder="搜尋姓名、手機、書名、訂單編號"> <button id="csv">匯出購買清單 CSV</button>
+    <nav><button data-x="tab" data-id="mt" class="on">會員資料</button> <button data-x="tab" data-id="ot">購買清單</button> <button data-x="tab" data-id="st">二手書寄賣</button></nav>
+    <section id="s-mt"><div class="w"><table id="mt"></table></div><div class="pg"></div></section>
+    <section id="s-ot" hidden><div class="w"><table id="ot"></table></div><div class="pg"></div></section>
+    <section id="s-st" hidden><div class="w"><table id="st"></table></div><div class="pg"></div></section>
+  </div>
+</div>
+<script>
+(() => {
+  const ADMIN_KEY = '123456';   // 示範用管理密碼
+  const get = (k, d = []) => { try { return JSON.parse(localStorage.getItem('liwen_' + k)) ?? d; } catch { return d; } };
+  const set = (k, v) => localStorage.setItem('liwen_' + k, JSON.stringify(v));
+  const hash = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const me = () => get('members').find(m => m.id === get('session', null));
+  const form = $('lx').querySelector('form'), err = form.querySelector('.e');
+  let reg = false, next = null, bar;
+
+  function mode() {
+    form.querySelectorAll('.r').forEach(i => { i.hidden = i.disabled = !reg; i.required = reg; });
+    form.querySelector('h2').textContent = reg ? '註冊新會員' : '會員登入';
+    $('go').textContent = reg ? '註冊' : '登入';
+    $('sw').textContent = reg ? '已有帳號？返回登入' : '還沒有帳號？註冊新會員';
+    err.textContent = '';
+  }
+  const update = (id, data) => set('members', get('members').map(x => x.id === id ? { ...x, ...data } : x));
+  const banner = document.createElement('div');
+  banner.id = 'who';
+  banner.style.cssText = 'width:100%;max-width:56rem;margin-bottom:12px;padding:14px 20px;border-radius:16px;background:#047857;color:#fff;align-items:center;gap:14px;box-shadow:0 0 0 3px #6ee7b7';
+  document.querySelector('header').after(banner);
+  function showWho() {
+    const m = me();
+    banner.style.display = m ? 'flex' : 'none';
+    if (!m) return;
+    const student = m.degree && m.degree !== '非學生';
+    banner.innerHTML = `<div style="width:48px;height:48px;border-radius:50%;background:#fff;color:#047857;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;flex:none">${esc(m.name[0])}</div>
+      <div><div style="font-size:22px;font-weight:700">✅ 已登入：${esc(m.name)}</div>
+      <div style="font-size:15px">${esc(m.degree || '會員')}${student ? '｜學生新書 95 折' : ''}｜購書金 NT$ ${S.credit}</div></div>`;
+  }
+  const saveCredit = () => { const m = me(); if (m) update(m.id, { credit: S.credit }); showWho(); };
+  function status() {
+    let m = me();
+    if (m?.email === 'su8@example.com' && m.birthday !== '2002-12-28') { update(m.id, { birthday: '2002-12-28', degree: '碩士生', years: 1, giftYear: null }); m = me(); }
+    const student = !!m?.degree && m.degree !== '非學生';
+    BOOKS.forEach(b => { b.base ??= b.price; b.price = student ? Math.round(b.base * 0.95) : b.base; });   // 學生新書 95 折
+    S.credit = m?.credit || 0;
+    if (!m) S.order.useCredit = false;
+    const now = new Date(), today = `-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (m?.birthday?.endsWith(today)) {
+      if (m.giftYear !== now.getFullYear()) { S.credit += 100; update(m.id, { giftYear: now.getFullYear(), credit: S.credit }); }
+      $('bdName').textContent = `${m.name}，生日快樂！`; $('bd').hidden = false;
+    }
+    if (m) Object.assign(S.order, { name: m.name, phone: m.phone, addr: '新北市板橋區示範路 8 號' });
+    if (bar) bar.children[0].textContent = m ? `${m.name}${student ? `（${m.degree} 95 折）` : ''}｜登出` : '會員登入';
+    render(); showWho();
+  }
+  // 沒有帳號時直接顯示註冊，有帳號顯示登入
+  const ask = action => { next = action; reg = !get('members').some(m => m.email === 'su8@example.com'); mode(); $('lx').hidden = false; };
+  const guard = fn => (...args) => me() ? fn(...args) : ask(() => fn(...args));
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(form)), email = d.email.trim().toLowerCase();
+    const pw = await hash(d.pw), list = get('members');
+    let m = list.find(x => x.email === email);
+    if (reg) {
+      if (m) return err.textContent = '這個 Email 已經註冊過，請直接登入';
+      m = { id: 'M' + Date.now(), name: d.name, email, phone: d.phone, birthday: d.birthday, degree: d.degree, years: d.years, pw, created: new Date().toLocaleString('zh-TW') };
+      set('members', [...list, m]);
+    } else if (!m || m.pw !== pw) return err.textContent = 'Email 或密碼錯誤';
+    set('session', m.id); $('lx').hidden = true; status();
+    const action = next; next = null; action?.();
+  };
+  $('bdClose').onclick = () => $('bd').hidden = true;
+  $('sw').onclick = () => { reg = !reg; mode(); };
+  $('skip').onclick = () => { next = null; $('lx').hidden = true; };
+
+  // 需要會員的服務：結帳、寄賣二手書、發表評價
+  A.checkout = guard(A.checkout);
+  // 示範假資料：24 位會員、24 筆訂單、12 筆寄賣。資料是空的會自動補，也可在後台按鈕加回
+  function seed() {
+    const merge = (key, items, id) => { const old = get(key), has = new Set(old.map(x => x[id])); set(key, [...old, ...items.filter(x => !has.has(x[id]))]); };
+    const people = [...Array(24)].map((_, i) => ({ id: 'demo' + i, name: '王林陳張李黃'[i % 6] + ['小明', '小美', '大華', '小芸'][Math.floor(i / 6)], phone: '09' + String(i + 1).padStart(8, '0'),
+      email: `demo${i + 1}@example.com`, pw: '', degree: ['大學生', '碩士生', '非學生', '博士生'][i % 4], years: [2, 1, 0, 3][i % 4], birthday: `2000-${String(i % 12 + 1).padStart(2, '0')}-15`, created: `2026/12/${i + 1}` }));
+    merge('members', people, 'id');
+    merge('orders', people.map((m, i) => {
+      const b = BOOKS[i % BOOKS.length], price = b.base || b.price, qty = i % 5 === 0 ? 2 : 1;
+      return { no: 'LW' + String(i + 1).padStart(8, '0'), memberId: m.id, name: m.name, phone: m.phone, date: `2026/12/${i + 1}`, total: price * qty, items: [{ title: b.title, qty, price }] };
+    }), 'no');
+    merge('sells', people.slice(0, 12).map((m, i) => {
+      const b = BOOKS[i % BOOKS.length], orig = b.base || b.price;
+      return { id: 'demo-s' + i, title: b.title, orig, price: Math.round(orig / 2), cond: 'used', ship: 'store', status: ['review', 'selling', 'sold'][i % 3], seller: m.name, phone: m.phone, date: `2026/12/${i + 1}` };
+    }), 'id');
+  }
+  if (!get('members').some(m => m.id.startsWith('demo')) || !get('orders').length) seed();
+
+  // 寄賣紀錄存起來，重新整理後仍在
+  S.mine = get('sells');
+  const saveSells = () => set('sells', S.mine);
+  const sell = submitSell;
+  submitSell = guard(() => {
+    const n = S.mine.length;
+    sell();
+    if (S.mine.length > n) { const m = me(); Object.assign(S.mine[0], { seller: m.name, phone: m.phone, date: new Date().toLocaleString('zh-TW') }); saveSells(); }
+  });
+  for (const k of ['adv', 'settle']) { const f = A[k]; A[k] = (...a) => { f(...a); saveSells(); saveCredit(); }; }
+  addReview = guard(addReview);
+
+  // 預先填好示範資料
+  Object.assign(S.sell, { q: BOOKS[0].title, orig: BOOKS[0].orig });
+  const openBook = A.open;
+  A.open = id => { openBook(id); const i = $('rvInput'); if (i && !i.value) i.value = '內容清楚好讀，寫報告很有幫助！'; };
+
+  // 結帳成功時，另外記一筆購買紀錄
+  const original = placeOrder;
+  placeOrder = () => {
+    const items = cartItems().map(({ b, qty }) => ({ title: b.title, qty, price: b.price, used: !!b.used }));
+    const before = S.done, { name, phone } = S.order, memberId = me()?.id;
+    original();
+    saveCredit();
+    if (S.done && S.done !== before)
+      set('orders', [...get('orders'), { no: S.done.no, total: S.done.total, items, name, phone, memberId, date: new Date().toLocaleString('zh-TW') }]);
+  };
+
+  // 後台
+  const HEADS = ['日期', '訂單編號', '收件人', '手機', '書名', '數量', '小計'];
+  const rows = () => get('orders').flatMap(o => o.items.map(i => [o.date, o.no, o.name, o.phone, i.title + (i.used ? '（二手）' : ''), i.qty, i.price * i.qty]));
+  const SIZE = 10, page = {};   // 每頁 10 筆
+  function table(el, head, data, act) {
+    if (act) head = [...head, '操作'];
+    const k = $('kw').value.toLowerCase();
+    const list = data.filter(r => r.join(' ').toLowerCase().includes(k));
+    const all = [...list].reverse(), pages = Math.max(1, Math.ceil(all.length / SIZE));   // 新的排前面
+    const p = page[el.id] = Math.min(page[el.id] || 1, pages);
+    const btn = (to, text, off) => `<button data-x="page" data-id="${el.id}" data-to="${to}"${off ? ' disabled' : ''}>${text}</button>`;
+    $('s-' + el.id).querySelector('.pg').innerHTML = `${btn(1, '第一頁', p === 1)} ${btn(p - 1, '上一頁', p === 1)} 第 ${p} / ${pages} 頁，共 ${all.length} 筆 ${btn(p + 1, '下一頁', p === pages)} ${btn(pages, '最後一頁', p === pages)}`;
+    el.innerHTML = '<tr>' + head.map(h => `<th>${h}</th>`).join('') + '</tr>' +
+      (all.slice((p - 1) * SIZE, p * SIZE).map(r => '<tr>' + r.map(c => `<td>${esc(String(c ?? ''))}</td>`).join('') + (act ? `<td>${act(r)}</td>` : '') + '</tr>').join('') || `<tr><td colspan="${head.length}">目前沒有資料</td></tr>`);
+  }
+  function draw() {
+    const os = get('orders'), ms = get('members');
+    table($('mt'), ['姓名', '身分', '入學年數', '生日', '購書金', 'Email', '手機', '註冊時間'], ms.map(m => [m.name, m.degree, m.years, m.birthday, m.credit || 0, m.email, m.phone, m.created]));
+    table($('ot'), HEADS, rows(), r => `<button data-x="order" data-id="${esc(String(r[1]))}">刪除</button>`);
+    const list = S.mine.map(m => [m.date, m.seller, m.phone, m.title, money(m.price), STATUS[m.status][0], m.id]);
+    // 最後一欄的內部編號只用來操作，不顯示
+    table($('st'), ['日期', '賣家', '手機', '書名', '售價', '狀態'], list.map(r => Object.assign(r.slice(0, 6), { m: S.mine.find(m => m.id === r[6]) })), ({ m }) =>
+      (m.status === 'review' ? `<button data-x="next" data-id="${m.id}">驗收通過</button> ` : m.status === 'selling' ? `<button data-x="next" data-id="${m.id}">標記售出</button> ` : '') + `<button data-x="sell" data-id="${m.id}">刪除</button>`);
+    $('sum').textContent = `會員 ${ms.length} 人，訂單 ${os.length} 筆，實收 ${money(os.reduce((a, o) => a + o.total, 0))}`;
+  }
+  const admin = () => { $('ax').hidden = false; $('gate').hidden = false; $('panel').hidden = true; $('key').value = ADMIN_KEY; $('gate').querySelector('.e').textContent = ''; };
+  $('gate').onsubmit = e => {
+    e.preventDefault();
+    if ($('key').value !== ADMIN_KEY) return $('gate').querySelector('.e').textContent = '密碼錯誤';
+    $('gate').hidden = true; $('panel').hidden = false; draw();
+  };
+  $('back').onclick = () => $('ax').hidden = true;
+  $('kw').oninput = () => { for (const k in page) page[k] = 1; draw(); };
+  $('ax').addEventListener('click', e => {
+    const b = e.target.closest('[data-x]');
+    if (!b) return;
+    const { x, id } = b.dataset;
+    if (x === 'page') { page[id] = +b.dataset.to; return draw(); }
+    if (x === 'tab') {
+      for (const t of ['mt', 'ot', 'st']) $('s-' + t).hidden = t !== id;
+      b.parentElement.querySelectorAll('button').forEach(t => t.classList.toggle('on', t === b));
+      return;
+    }
+    if (x === 'next') { const m = S.mine.find(m => m.id === id); m.status = m.status === 'review' ? 'selling' : 'sold'; }
+    else if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '再按一次確定刪除'; return; }   // 不用彈窗，避免被瀏覽器擋掉
+    else if (x === 'order') set('orders', get('orders').filter(o => o.no !== id));
+    else S.mine = S.mine.filter(m => m.id !== id);
+    saveSells(); render(); draw();
+  });
+  $('csv').onclick = () => {
+    const cell = c => `"${String(c ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + [HEADS, ...rows()].map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
+    a.download = '購買清單.csv'; a.click();
+  };
+
+  // 在原本的控制列加上登入與後台按鈕
+  bar = document.createElement('div');
+  bar.className = 'flex gap-3 text-xs text-slate-300 underline';
+  bar.innerHTML = '<button type="button"></button><button type="button">管理後台</button>';
+  bar.children[0].onclick = () => { if (!me()) return ask(); set('session', null); status(); };
+  bar.children[1].onclick = admin;
+  document.querySelector('header').appendChild(bar);
+  status();
+})();
+</script>
+</body>
+</html>
